@@ -22,7 +22,7 @@ let current = 'smg', firing = false, anim = null, pendingReload = null;
 let nextShot = 0, reloadingUntil = 0, flash = -9, lastDetect = 0, lastVideoTime = -1;
 let score = 0, combo = 0, lastKill = -9, best = 0, hold = null, noLockMsg = 0;
 const ammo = { smg:30, sniper:5 };
-const targets = [], particles = [], texts = [];
+const targets = [], particles = [], texts = [], tracers = [], impacts = [];
 const now = () => performance.now() / 1000;
 try { best = +localStorage.getItem('arstrike.best') || 0; } catch {}
 $('best').textContent = best;
@@ -164,6 +164,9 @@ function shoot(t) {
   const spread = current === 'smg' ? 7 : 0;
   const x = W / 2 + (Math.random() - .5) * spread * 2, y = H / 2 + (Math.random() - .5) * spread * 2;
   const o = aimed(x, y, t);
+  tracers.push({ from:arsenal.muzzle(current), x, y, life:.09, wide:current === 'sniper' ? 5 : 2.5 });
+  impacts.push({ x, y, life:.22, big:current === 'sniper' ? 1.8 : 1, hit:!!o });
+  punch(current === 'sniper' ? 12 : 3);
   if (!o) return burst(x, y, 3, '#cfd8e3', 70);
   const crit = isCrit(o, x, y), dmg = crit ? w.crit : w.body;
   o.hp = Math.max(0, o.hp - dmg); o.hurt = t;
@@ -254,6 +257,33 @@ function drawGun(t) {
   arsenal.render(current, t, anim && { type:anim.type, t:t - anim.t0 }, t - flash);
 }
 
+/* ---------- Firing effects ---------- */
+function punch(px) {
+  const frames = [{ translate:'0 0' }, { translate:`${(Math.random() - .5) * px}px ${px}px` }, { translate:`${(Math.random() - .5) * px * .6}px ${-px * .3}px` }, { translate:'0 0' }];
+  for (const el of [gunCanvas, fx.canvas, $('cross')]) el.animate?.(frames, { duration:px > 6 ? 260 : 90 });
+  restart($('blast'), 'show');
+  for (const id of held) restart($(id), 'shot');
+}
+function drawShots(dt) {
+  fx.save(); fx.globalCompositeOperation = 'lighter'; fx.lineCap = 'round';
+  for (let i = tracers.length - 1; i >= 0; i--) {
+    const p = tracers[i]; p.life -= dt; if (p.life <= 0) { tracers.splice(i, 1); continue; }
+    const k = 1 - p.life / .09, at = (u) => [p.from.x + (p.x - p.from.x) * u, p.from.y + (p.y - p.from.y) * u];
+    const [ax, ay] = at(k * .7), [bx, by] = at(Math.min(1, k * .7 + .4));
+    const grad = fx.createLinearGradient(ax, ay, bx, by); grad.addColorStop(0, '#ff8a0000'); grad.addColorStop(1, '#fff3c4');
+    fx.strokeStyle = grad; fx.lineWidth = p.wide; fx.beginPath(); fx.moveTo(ax, ay); fx.lineTo(bx, by); fx.stroke();
+  }
+  for (let i = impacts.length - 1; i >= 0; i--) {
+    const p = impacts[i]; p.life -= dt; if (p.life <= 0) { impacts.splice(i, 1); continue; }
+    const k = 1 - p.life / .22, r = (6 + k * 30) * p.big * (p.hit ? 1.4 : .8);
+    fx.globalAlpha = 1 - k;
+    fx.strokeStyle = p.hit ? '#ffb547' : '#cfe4ff'; fx.lineWidth = 3 * (1 - k) + .5; fx.beginPath(); fx.arc(p.x, p.y, r, 0, 7); fx.stroke();
+    const glow = fx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); glow.addColorStop(0, '#fff6d8'); glow.addColorStop(1, '#ff8a0000');
+    fx.fillStyle = glow; fx.fill();
+  }
+  fx.restore();
+}
+
 /* ---------- Loop ---------- */
 let msgTimer;
 function message(s, secs) { clearTimeout(msgTimer); $('msg').textContent = s; if (secs) msgTimer = setTimeout(() => $('msg').textContent = '', secs * 1000); }
@@ -272,6 +302,7 @@ function frame() {
       o.ghost = Math.max(o.hp, o.ghost - dt * 45);
       if (visible(o, t)) drawTarget(o, t);
     }
+    drawShots(dt);
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]; p.life -= dt;
       if (p.life <= 0) { particles.splice(i, 1); continue; }
@@ -302,7 +333,7 @@ function frame() {
 /* ---------- Buttons ---------- */
 function press(id, down, up) {
   const el = $(id);
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); resume(); el.classList.add('down'); try { el.setPointerCapture(e.pointerId); } catch {} down(); });
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); resume(); el.classList.add('down'); restart(el, 'ripple'); if (!id.startsWith('fire')) { sfx.ui(); navigator.vibrate?.(12); } try { el.setPointerCapture(e.pointerId); } catch {} down(); });
   for (const ev of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(ev, () => el.classList.remove('down'));
   if (up) for (const ev of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(ev, up);
 }

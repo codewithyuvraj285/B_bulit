@@ -1,5 +1,5 @@
 // Saare sound yahin Web Audio se bante hain: koi audio file download nahi hoti.
-let ac, out, verb, noise;
+let ac, out, verb, noise, shots;
 export let muted = false;
 
 export function initAudio(context) {
@@ -18,7 +18,45 @@ export function initAudio(context) {
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3.2; }
   verb = ac.createConvolver(); verb.buffer = ir;
   const wet = ac.createGain(); wet.gain.value = .5; verb.connect(wet); wet.connect(out);
+  const many = (kind) => Array.from({ length:4 }, () => {
+    const data = renderShot(kind, ac.sampleRate), buf = ac.createBuffer(2, data[0].length, ac.sampleRate);
+    data.forEach((d, c) => buf.copyToChannel(d, c)); return buf;
+  });
+  shots = { smg:many('smg'), sniper:many('sniper') };
   ac.resume?.()?.catch?.(() => {});
+}
+// dhamaka: supersonic "crack" + gas ka jhatka + seene wali thump + deewaron se goonj
+export function renderShot(kind, rate) {
+  const big = kind === 'sniper', n = Math.floor(rate * (big ? 2.2 : .75)), dry = new Float32Array(n);
+  let low = 0, mid = 0, rumble = 0, phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate, w = Math.random() * 2 - 1;
+    low += (w - low) * .09; mid += (w - mid) * .45; rumble += (w - rumble) * .015;
+    const attack = Math.min(1, t / .0004);
+    const crack = (w - mid) * Math.exp(-t / (big ? .006 : .004)) * 2.6 + (t < .0012 ? (1 - t / .0006) * 1.6 : 0);
+    const blast = mid * Math.exp(-t / (big ? .07 : .028)) * 1.9 + low * Math.exp(-t / (big ? .16 : .06)) * 2.2;
+    phase += 2 * Math.PI * ((big ? 38 : 55) + (big ? 130 : 170) * Math.exp(-t / .03)) / rate;
+    const thump = Math.sin(phase) * Math.exp(-t / (big ? .19 : .065)) * (big ? 1.3 : .9);
+    const tail = rumble * Math.exp(-t / (big ? .6 : .16)) * (big ? 3.2 : 2);
+    dry[i] = Math.tanh((crack + blast + thump + tail) * attack * 1.5);
+  }
+  return [0, 1].map((c) => {
+    const d = dry.slice();
+    const echoes = big ? [[.085,.3],[.19,.22],[.37,.17],[.62,.1],[.95,.06]] : [[.028,.3],[.061,.2],[.13,.12],[.24,.06]];
+    for (const [delay, gain] of echoes) {
+      const off = Math.floor((delay * (1 + c * .11) + Math.random() * .006) * rate); let soft = 0;
+      for (let i = off; i < n; i++) { soft += (dry[i - off] - soft) * .2; d[i] += soft * gain; }
+    }
+    let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v));
+    const fade = Math.floor(rate * .08);
+    for (let i = 0; i < n; i++) d[i] *= .98 / peak * Math.min(1, (n - i) / fade);
+    return d;
+  });
+}
+function shot(kind, at, gain) {
+  const s = ac.createBufferSource(), g = ac.createGain();
+  s.buffer = shots[kind][Math.random() * 4 | 0]; s.playbackRate.value = .95 + Math.random() * .1; g.gain.value = gain;
+  s.connect(g); g.connect(out); s.start(at);
 }
 export function toggleMute() { muted = !muted; if (out) out.gain.value = muted ? 0 : 1; return muted; }
 export const resume = () => ac?.resume?.();
@@ -49,25 +87,21 @@ function tone(at, { wave = 'sine', f = 440, f2, peak = .3, attack = .002, decay 
 function metal(at, pitch = 1, peak = .35) {
   hiss(at, { type:'bandpass', f:3200 * pitch, q:4, peak, decay:.045, send:.1 });
   tone(at, { wave:'square', f:1450 * pitch, f2:900 * pitch, peak:peak * .2, decay:.03 });
+  tone(at, { f:2350 * pitch, peak:peak * .09, decay:.07, send:.15 }); tone(at, { f:3730 * pitch, peak:peak * .05, decay:.05 });
   hiss(at + .012, { type:'bandpass', f:1100 * pitch, q:3, peak:peak * .8, decay:.06 });
 }
 
 export const sfx = {
   smg(t = ac.currentTime) {
-    const v = .92 + Math.random() * .16;
-    hiss(t, { type:'highpass', f:2500, peak:1.4, decay:.03 });                       // crack
-    hiss(t, { f:5200 * v, f2:400, peak:1.8, decay:.19, send:.3 });                  // body
-    tone(t, { wave:'triangle', f:190 * v, f2:45, peak:1.3, decay:.14 });              // punch
-    metal(t + .045, 1.3, .12);                                                       // bolt
+    shot('smg', t, 1.3);
+    metal(t + .028, 1.25, .2); metal(t + .058, .85, .14);                            // bolt peechhe-aage
   },
   sniper(t = ac.currentTime) {
-    hiss(t, { type:'highpass', f:1800, peak:1.6, decay:.05, send:.4 });
-    hiss(t, { f:3800, f2:160, peak:2, decay:.65, send:.9 });
-    tone(t, { f:120, f2:28, peak:1.5, decay:.7 });
-    tone(t, { wave:'sawtooth', f:240, f2:40, peak:.35, decay:.2, send:.3 });
-    hiss(t + .32, { f:900, f2:200, peak:.16, attack:.02, decay:.7, send:.8 });      // door ki goonj
-    metal(t + .78, .8, .3); metal(t + 1.02, .65, .35); metal(t + 1.34, 1, .4);       // bolt action
+    shot('sniper', t, 1.7);
+    metal(t + .78, .8, .35); metal(t + 1.02, .65, .4); metal(t + 1.34, 1, .45);      // bolt action
+    hiss(t + .86, { type:'bandpass', f:1500, f2:700, q:1.5, peak:.12, attack:.02, decay:.12 });
   },
+  ui(t = ac.currentTime) { hiss(t, { type:'bandpass', f:2400, q:3, peak:.2, decay:.022 }); tone(t, { f:320, f2:180, peak:.12, decay:.03 }); },
   reloadSmg(t = ac.currentTime) {
     metal(t + .25, 1.1); hiss(t + .34, { type:'bandpass', f:900, f2:400, peak:.2, decay:.14 });
     metal(t + .82, .7, .5); tone(t + .82, { f:160, f2:70, peak:.35, decay:.09 });
