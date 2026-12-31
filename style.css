@@ -84,18 +84,11 @@ header button{pointer-events:auto}
 #ammoBar i{display:block;height:100%;width:100%;background:#ffc45c}
 #ammoBox.low strong{color:var(--red)}#ammoBox.low #ammoBar i{background:var(--red)}
 
-#rotate{display:none;position:fixed;inset:0;z-index:9;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:30px;text-align:center;background:var(--ink)}
-#rotate b{font-size:28px;letter-spacing:.2em;color:var(--gold)}#rotate p{opacity:.7;max-width:280px}
-.phone{width:56px;height:100px;border:4px solid #fff;border-radius:12px;animation:turn 2s ease-in-out infinite}
-@keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-@media (orientation:portrait){.live #rotate{display:flex}}
-
 #start{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:22px;padding:24px;text-align:center;
  background:#000}
 .live #start{display:none}
 .kicker{font-size:12px;letter-spacing:.42em;color:var(--ice)}
-.logo{display:block;width:min(100%,460px,62vh);height:auto;margin:0 auto -6px;mix-blend-mode:screen;animation:float 3s ease-in-out infinite}
-@keyframes float{50%{transform:translateY(-8px)}}
+.logo{display:block;width:auto;height:min(150px,calc(var(--h) * .3));mix-blend-mode:screen}
 h1{font-size:clamp(40px,12vw,64px);line-height:.95;margin:0 0 6px;font-style:italic;letter-spacing:.02em}
 h1 span{display:inline-block;background:linear-gradient(180deg,#fff0c9,var(--gold) 45%,#c4691a);-webkit-background-clip:text;background-clip:text;color:transparent;padding:0 .08em;filter:drop-shadow(0 0 26px #ffb54755)}
 .brand p{max-width:380px;margin:10px auto 0;font-size:16px;line-height:1.4;opacity:.8;font-weight:500}
@@ -108,7 +101,6 @@ h1 span{display:inline-block;background:linear-gradient(180deg,#fff0c9,var(--gol
 #play:not(:disabled) i{animation:shine 2.2s infinite}
 #play:disabled{filter:grayscale(.7) brightness(.7)}
 footer{font-size:11px;opacity:.45;font-weight:500}footer a{color:inherit}
-@media (max-height:520px){#start{gap:8px;padding:10px}.logo{width:auto;height:44vh;margin-bottom:-4px}h1{font-size:32px;margin:0}.kicker{font-size:10px}.brand p,.how{display:none}#play{padding:10px}footer{font-size:10px}}
 @keyframes pop{from{transform:scale(1.6)}}
 @keyframes slide{from{transform:translateX(-30px);opacity:0}}
 @keyframes hit{0%{opacity:1;transform:scale(1.5)}60%{opacity:1;transform:scale(1)}100%{opacity:0}}
@@ -128,8 +120,6 @@ body:not(.locked) .shackle{d:path("M8 11V8a4 4 0 017.6-1.8")}
 #loader i{position:absolute;inset:0;border-radius:3px;transform-origin:left;transform:scaleX(var(--p));background:linear-gradient(90deg,#c4691a00,#ffb547)}
 #loader svg{position:absolute;width:34px;height:12px;top:-3px;left:calc(var(--p)*(100% - 34px));stroke:none;filter:drop-shadow(0 0 6px #ffb547)}
 #loader.done{opacity:0}
-.logo{animation:arrive .8s cubic-bezier(.2,.9,.3,1.3),float 3s .8s ease-in-out infinite}
-@keyframes arrive{from{opacity:0;transform:scale(1.5);filter:blur(8px)}}
 
 /* button dabane ka ehsaas: andar dhansna, spring se wapas, lehar */
 #hud button{transition:transform .28s cubic-bezier(.2,2.4,.4,1),filter .2s}
@@ -148,3 +138,14 @@ body:not(.locked) .shackle{d:path("M8 11V8a4 4 0 017.6-1.8")}
 #blast{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 62% 78%,#ffb54766,transparent 45%)}
 #blast.show{animation:blast .12s ease-out}
 @keyframes blast{0%{opacity:1}100%{opacity:0}}
+
+/* stage: sab UI hamesha landscape. Phone portrait me ho to 90 degree ghuma dete hain; camera video nahi ghumti */
+#stage{position:fixed;left:0;top:0;width:var(--w,100%);height:var(--h,100%);overflow:hidden}
+.turned #stage{transform-origin:0 0;transform:translateX(var(--h)) rotate(90deg)}
+#start{background:#000;touch-action:none}
+.short #start{gap:8px;padding:10px}
+.short h1{font-size:32px;margin:0}
+.short .kicker{font-size:10px}
+.short .brand p,.short .how{display:none}
+.short #play{padding:10px}
+.live #stage{background:transparent}

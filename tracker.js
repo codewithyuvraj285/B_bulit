@@ -5,14 +5,11 @@ const ctx = canvas.getContext('2d', { willReadFrequently:true });
 let gray = null, gw = 0, gh = 0, scale = 1;
 
 // screen par jo dikh raha hai (cover crop + mirror) wahi chhote size mein
-export function grab(video, W, H, mirror) {
-  if (video.readyState < 2 || !video.videoWidth) return false;
+export function grab(frame, W, H) {
   scale = 180 / Math.min(W, H);
   gw = Math.round(W * scale); gh = Math.round(H * scale);
   if (canvas.width !== gw || canvas.height !== gh) { canvas.width = gw; canvas.height = gh; }
-  const k = Math.max(gw / video.videoWidth, gh / video.videoHeight), dw = video.videoWidth * k, dh = video.videoHeight * k;
-  ctx.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? gw : 0, 0);
-  ctx.drawImage(video, (gw - dw) / 2, (gh - dh) / 2, dw, dh);
+  ctx.drawImage(frame, 0, 0, gw, gh);
   const d = ctx.getImageData(0, 0, gw, gh).data;
   if (!gray || gray.length !== gw * gh) gray = new Float32Array(gw * gh);
   for (let i = 0; i < gray.length; i++) gray[i] = d[i*4] * .299 + d[i*4+1] * .587 + d[i*4+2] * .114;

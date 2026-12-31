@@ -17,7 +17,7 @@ const worth = (label) => label === 'person' ? 100 : ANIMALS.includes(label) ? 15
 const video = $('cam');
 const fx = $('fx').getContext('2d'), gunCanvas = $('gun');
 let arsenal = null, detectGap = .15;
-let W = 0, H = 0, facing = 'environment', stream = null, detector = null;
+let W = 0, H = 0, turned = false, facing = 'environment', stream = null, detector = null;
 let current = 'smg', firing = false, anim = null, pendingReload = null;
 let nextShot = 0, reloadingUntil = 0, flash = -9, lastDetect = 0, lastVideoTime = -1;
 let score = 0, combo = 0, lastKill = -9, best = 0, hold = null, noLockMsg = 0;
@@ -28,7 +28,12 @@ try { best = +localStorage.getItem('arstrike.best') || 0; } catch {}
 $('best').textContent = best;
 
 function resize() {
-  W = innerWidth; H = innerHeight;
+  // game hamesha landscape: screen portrait ho to stage ghuma do
+  turned = innerHeight > innerWidth;
+  W = turned ? innerHeight : innerWidth; H = turned ? innerWidth : innerHeight;
+  const root = document.documentElement;
+  root.style.setProperty('--w', W + 'px'); root.style.setProperty('--h', H + 'px');
+  root.classList.toggle('turned', turned); root.classList.toggle('short', H <= 520);
   const d = Math.min(devicePixelRatio || 1, 1.5);
   fx.canvas.width = W * d; fx.canvas.height = H * d;
   arsenal?.resize(W, H);
@@ -61,6 +66,20 @@ async function loadDetector() {
   }
 }
 
+// screen par jo dikh raha hai, game ki disha me (crop, mirror, ghumav sahit). Scanner isi ko dekhta hai.
+const view = document.createElement('canvas'), vctx = view.getContext('2d');
+function screenFrame() {
+  if (video.readyState < 2 || !video.videoWidth) return null;
+  const s = 640 / Math.max(W, H), cw = Math.round(W * s), ch = Math.round(H * s);
+  if (view.width !== cw || view.height !== ch) { view.width = cw; view.height = ch; }
+  const pw = innerWidth, ph = innerHeight;
+  turned ? vctx.setTransform(0, -s, s, 0, 0, pw * s) : vctx.setTransform(s, 0, 0, s, 0, 0);
+  if (facing === 'user') { vctx.translate(pw, 0); vctx.scale(-1, 1); }
+  const k = Math.max(pw / video.videoWidth, ph / video.videoHeight), dw = video.videoWidth * k, dh = video.videoHeight * k;
+  vctx.drawImage(video, (pw - dw) / 2, (ph - dh) / 2, dw, dh);
+  return view;
+}
+
 /* ---------- Targets ---------- */
 function newTarget(label, box, t, lock = null) {
   return { label, ...box, seen:t, born:t, hp:100, ghost:100, hurt:-9, koAt:0, lock, hits:lock ? 9 : 1 };
@@ -76,18 +95,18 @@ function detect(t) {
   if (!detector || video.readyState < 2 || video.currentTime === lastVideoTime || t - lastDetect < detectGap) return;
   lastDetect = t; lastVideoTime = video.currentTime;
   let res;
-  const began = performance.now();
-  try { res = detector.detectForVideo(video, began); }
+  const began = performance.now(), shown = screenFrame();
+  if (!shown) return;
+  try { res = detector.detectForVideo(shown, began); }
   catch (e) { console.warn(e); detector = null; message('Scanner stopped. Reload the page.', 8); return; }
   // dheeme phone par scanner kam baar chale, taaki game atke nahi
   detectGap = Math.min(.6, Math.max(.15, (performance.now() - began) * .004));
-  const k = Math.max(W / video.videoWidth, H / video.videoHeight);
-  const ox = (W - video.videoWidth * k) / 2, oy = (H - video.videoHeight * k) / 2;
+  const k = W / shown.width;
   const free = new Set(targets.filter((o) => !o.lock));
   for (const d of res.detections) {
     const b = d.boundingBox, w = b.width * k, h = b.height * k;
-    let x = ox + b.originX * k; if (facing === 'user') x = W - x - w;
-    const box = { x, y:oy + b.originY * k, w, h }, label = d.categories[0].categoryName;
+    const x = b.originX * k;
+    const box = { x, y:b.originY * k, w, h }, label = d.categories[0].categoryName;
     const cx = x + w / 2, cy = box.y + h / 2;
     if (cx < 0 || cx > W || cy < 0 || cy > H) continue;           // screen ke bahar
     let match = null, score0 = 0;
@@ -114,7 +133,7 @@ function detect(t) {
 const lockSize = () => Math.min(W, H) * .3;
 function autoLock(t) {
   const x = W / 2, y = H / 2;
-  if (H > W || !video.videoWidth || targets.some((o) => contains(o, x, y) && t - o.seen < .6)) { hold = null; return 0; }
+  if (!video.videoWidth || targets.some((o) => contains(o, x, y) && t - o.seen < .6)) { hold = null; return 0; }
   hold ||= t;
   const p = (t - hold) / .9;
   if (p < 1) return Math.max(0, p - .15) / .85;
@@ -126,7 +145,9 @@ function autoLock(t) {
 }
 
 function update(t) {
-  const haveFrame = targets.some((o) => o.lock) || hold ? grab(video, W, H, facing === 'user') : false;
+  const shown = targets.some((o) => o.lock) || hold ? screenFrame() : null;
+  const haveFrame = !!shown;
+  if (shown) grab(shown, W, H);
   for (let i = targets.length - 1; i >= 0; i--) {
     const o = targets[i];
     if (o.lock && haveFrame) {
@@ -252,7 +273,7 @@ function drawTarget(o, t) {
 }
 
 function drawGun(t) {
-  if (!arsenal || !live() || H > W || document.body.classList.contains('zoom')) return;
+  if (!arsenal || !live() || document.body.classList.contains('zoom')) return;
   if (anim && (anim.gun !== current || t - anim.t0 > DURATION[current][anim.type])) anim = null;
   arsenal.render(current, t, anim && { type:anim.type, t:t - anim.t0 }, t - flash);
 }

@@ -9,7 +9,7 @@ A phone-camera AR shooter: objects in view get a health bar. Drain it to earn po
 4. After 1-2 minutes open `https://<username>.github.io/<repo>/` on your phone and **Allow** the camera.
 
 ## How to play
-- Hold the phone in landscape. FIRE is on both sides; WEAPON and RELOAD are on the left, SCOPE (sniper) on the right.
+- The game always opens in landscape; hold the phone sideways (top of the phone to your left). FIRE is on both sides; WEAPON and RELOAD are on the left, SCOPE (sniper) on the right.
 - People, animals, vehicles, bottles, chairs, phones and similar objects get a health bar automatically.
 - For anything else, hold the crosshair on it for about a second until the ring fills.
 - Points: person 100, animal 150, vehicle 120, known object 80, locked object 60. Critical +50. Chain kills for up to ×5.
