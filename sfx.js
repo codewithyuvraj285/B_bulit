@@ -78,6 +78,11 @@ export const sfx = {
     metal(t + 1.25, .6, .55); tone(t + 1.25, { f:130, f2:60, peak:.4, decay:.11 });
     metal(t + 1.7, 1.1, .4); metal(t + 1.86, .75, .55);
   },
+  // khokha farsh par girta hai
+  shell(delay = .45) {
+    const t = ac.currentTime + delay + Math.random() * .08, f = 3800 + Math.random() * 900;
+    tone(t, { f, peak:.05, decay:.07, send:.2 }); tone(t + .09, { f:f * 1.12, peak:.03, decay:.06, send:.2 });
+  },
   empty(t = ac.currentTime) { metal(t, 1.6, .9); },
   swap(t = ac.currentTime) { hiss(t, { type:'bandpass', f:500, f2:2400, q:1.5, peak:.25, attack:.08, decay:.16 }); metal(t + .34, .9, .35); },
   hit(t = ac.currentTime) { tone(t, { wave:'square', f:1900, f2:1500, peak:.45, decay:.055 }); hiss(t, { type:'bandpass', f:600, q:2, peak:1, decay:.07 }); },

@@ -27,6 +27,7 @@
   <header>
     <div class="glass stat"><small>SCORE</small><strong id="score">0</strong><span>BEST <em id="best">0</em></span></div>
     <div class="tools">
+      <button class="glass icon" id="lock" aria-label="Lock display"><svg viewBox="0 0 24 24"><path class="shackle" d="M8 11V8a4 4 0 018 0v3"/><path d="M6 11h12v9H6zM12 14.5v2"/></svg></button>
       <button class="glass icon" id="sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
       <button class="glass icon" id="flip" aria-label="Switch camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM9 13a3 3 0 015-2M15 13a3 3 0 01-5 2M14 9v2h-2M10 17v-2h2"/></svg></button>
     </div>
@@ -64,8 +65,8 @@
     <li class="glass"><b>02</b>Lock on</li>
     <li class="glass"><b>03</b>Eliminate</li>
   </ol>
+  <div id="loader"><i></i><svg viewBox="0 0 34 12"><path d="M0 1h16v10H0z" fill="#ffd27a"/><path d="M18 1c8 0 13 2.500 16 5-3 2.500-8 5-16 5z" fill="#f08b3c"/></svg></div>
   <button id="play" disabled><i></i><span>LOADING 0%</span></button>
-  <footer>Gun models: “FPS animated SMG” and “Sniper animated” by <a href="https://sketchfab.com/bumstrum">DJMaesen</a>, CC BY 4.0</footer>
 </div>
 <div id="rotate"><div class="phone"></div><b>ROTATE YOUR PHONE</b><p>This game plays in landscape. Turn on auto-rotate and hold your phone sideways.</p></div>
 <script type="module" src="game.js"></script>

@@ -15,9 +15,8 @@ A phone-camera AR shooter: objects in view get a health bar. Drain it to earn po
 - Points: person 100, animal 150, vehicle 120, known object 80, locked object 60. Critical +50. Chain kills for up to ×5.
 - An eliminated target can be shot again after 12 seconds.
 
-## Credits
-Detection uses Google MediaPipe (loaded from jsDelivr and Google storage), so internet is required. Camera video is processed on the phone.
+## Display lock
+Tap the lock button (top right) during play: the screen stays fullscreen, landscape and awake, the back button is held, and Sound / Camera buttons are disabled. Hold the button for one second to unlock. Calls, notifications and the home gesture cannot be blocked by a web page.
 
-Gun models by [DJMaesen](https://sketchfab.com/bumstrum), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/):
-- [FPS animated SMG](https://sketchfab.com/3d-models/fps-animated-smg-ea3dad7478624495a5a46f40127b0579)
-- [Sniper animated](https://sketchfab.com/3d-models/sniper-animated-eae1ba5b43ae4bc89b0647fb5d8a2d27)
+## Credits
+Guns are built in code with [Three.js](https://threejs.org) (MIT, see `vendor/THREE-LICENSE`). Detection uses Google MediaPipe (loaded from jsDelivr and Google storage), so internet is required. Camera video is processed on the phone.

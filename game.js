@@ -1,4 +1,4 @@
-import { Gun, mat } from './gun.js';
+import { createArsenal, DURATION } from './guns.js';
 import { sfx, initAudio, toggleMute, resume } from './sfx.js';
 import { grab, createLock, follow } from './tracker.js';
 
@@ -6,12 +6,9 @@ const $ = (id) => document.getElementById(id);
 const TASKS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
 
-// anim: [start, end] seconds, model ki single animation ke andar
 const WEAPONS = {
-  smg:    { label:'SMG', file:'smg.glb', clip:30, gap:.1, body:7, crit:12, auto:true,
-            fire:[0,.3], reload:[.4,2.7], draw:[4.8,5.9], view:[8,-25,-16], muzzle:[.565,.55] },
-  sniper: { label:'SNIPER', file:'sniper.glb', clip:5, gap:1.55, body:60, crit:100, auto:false,
-            fire:[0,1.6], reload:[2,4.1], draw:[4.3,5], view:[8,-26,-16], muzzle:[.53,.59] }
+  smg:    { label:'SMG', clip:30, gap:.1, body:7, crit:12, auto:true },
+  sniper: { label:'SNIPER', clip:5, gap:1.55, body:60, crit:100, auto:false }
 };
 const ANIMALS = ['bird','cat','dog','horse','sheep','cow','elephant','bear','zebra','giraffe'];
 const VEHICLES = ['bicycle','car','motorcycle','airplane','bus','train','truck','boat'];
@@ -19,12 +16,12 @@ const worth = (label) => label === 'person' ? 100 : ANIMALS.includes(label) ? 15
 
 const video = $('cam');
 const fx = $('fx').getContext('2d'), gunCanvas = $('gun');
-const gl = gunCanvas.getContext('webgl2', { alpha:true, antialias:true });
+let arsenal = null, detectGap = .15;
 let W = 0, H = 0, facing = 'environment', stream = null, detector = null;
 let current = 'smg', firing = false, anim = null, pendingReload = null;
-let nextShot = 0, reloadingUntil = 0, flash = -9, shake = 0, lastDetect = 0, lastVideoTime = -1;
+let nextShot = 0, reloadingUntil = 0, flash = -9, lastDetect = 0, lastVideoTime = -1;
 let score = 0, combo = 0, lastKill = -9, best = 0, hold = null, noLockMsg = 0;
-const ammo = { smg:30, sniper:5 }, guns = {};
+const ammo = { smg:30, sniper:5 };
 const targets = [], particles = [], texts = [];
 const now = () => performance.now() / 1000;
 try { best = +localStorage.getItem('arstrike.best') || 0; } catch {}
@@ -32,8 +29,9 @@ $('best').textContent = best;
 
 function resize() {
   W = innerWidth; H = innerHeight;
-  const d = Math.min(devicePixelRatio || 1, 2);
-  for (const c of [gunCanvas, fx.canvas]) { c.width = W * d; c.height = H * d; }
+  const d = Math.min(devicePixelRatio || 1, 1.5);
+  fx.canvas.width = W * d; fx.canvas.height = H * d;
+  arsenal?.resize(W, H);
   fx.setTransform(d, 0, 0, d, 0, 0);
   for (let i = targets.length - 1; i >= 0; i--) if (targets[i].lock) targets.splice(i, 1);
 }
@@ -42,7 +40,7 @@ addEventListener('resize', resize); resize();
 async function startCamera() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = await navigator.mediaDevices.getUserMedia({ audio:false,
-    video:{ facingMode:{ ideal:facing }, width:{ ideal:1280 }, height:{ ideal:720 } } });
+    video:{ facingMode:{ ideal:facing }, width:{ ideal:960 }, height:{ ideal:540 }, frameRate:{ ideal:30, max:30 } } });
   video.srcObject = stream;
   document.body.classList.toggle('mirror', facing === 'user');
   await video.play();
@@ -75,11 +73,14 @@ const contains = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y
 const visible = (o, t) => t - o.seen < .6 && o.hits >= 2;
 
 function detect(t) {
-  if (!detector || video.readyState < 2 || video.currentTime === lastVideoTime || t - lastDetect < .09) return;
+  if (!detector || video.readyState < 2 || video.currentTime === lastVideoTime || t - lastDetect < detectGap) return;
   lastDetect = t; lastVideoTime = video.currentTime;
   let res;
-  try { res = detector.detectForVideo(video, performance.now()); }
+  const began = performance.now();
+  try { res = detector.detectForVideo(video, began); }
   catch (e) { console.warn(e); detector = null; message('Scanner stopped. Reload the page.', 8); return; }
+  // dheeme phone par scanner kam baar chale, taaki game atke nahi
+  detectGap = Math.min(.6, Math.max(.15, (performance.now() - began) * .004));
   const k = Math.max(W / video.videoWidth, H / video.videoHeight);
   const ox = (W - video.videoWidth * k) / 2, oy = (H - video.videoHeight * k) / 2;
   const free = new Set(targets.filter((o) => !o.lock));
@@ -152,14 +153,14 @@ function burst(x, y, n, color, speed) {
   }
 }
 function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-const play = (range) => anim = { from:range[0], to:range[1], t0:now() };
+const play = (type) => anim = { type, gun:current, t0:now() };
 
 function shoot(t) {
   const w = WEAPONS[current];
-  if (!guns[current] || t < nextShot || t < reloadingUntil) return;
+  if (!arsenal || t < nextShot || t < reloadingUntil) return;
   if (ammo[current] <= 0) { sfx.empty(); return reload(); }
-  ammo[current]--; nextShot = t + w.gap; flash = t; shake = current === 'sniper' ? 1.2 : .4;
-  play(w.fire); sfx[current](); navigator.vibrate?.(current === 'sniper' ? 90 : 18);
+  ammo[current]--; nextShot = t + w.gap; flash = t; 
+  play('fire'); arsenal.eject(current); sfx.shell(current === 'sniper' ? 1.2 : .45); sfx[current](); navigator.vibrate?.(current === 'sniper' ? 90 : 18);
   const spread = current === 'smg' ? 7 : 0;
   const x = W / 2 + (Math.random() - .5) * spread * 2, y = H / 2 + (Math.random() - .5) * spread * 2;
   const o = aimed(x, y, t);
@@ -193,17 +194,16 @@ function kill(o, t, crit) {
 
 function reload() {
   const w = WEAPONS[current], t = now();
-  if (t < reloadingUntil || ammo[current] === w.clip || !guns[current]) return;
-  play(w.reload); reloadingUntil = t + w.reload[1] - w.reload[0];
+  if (t < reloadingUntil || ammo[current] === w.clip || !arsenal) return;
+  play('reload'); reloadingUntil = t + DURATION[current].reload;
   current === 'smg' ? sfx.reloadSmg() : sfx.reloadSniper();
   pendingReload = { gun:current, at:reloadingUntil };
 }
 
 function swap() {
   const next = current === 'smg' ? 'sniper' : 'smg';
-  if (!guns[next]) return message('Sniper is still loading…', 2);
   current = next; pendingReload = null; reloadingUntil = 0;
-  play(WEAPONS[next].draw); sfx.swap(); nextShot = now() + .6;
+  play('draw'); sfx.swap(); nextShot = now() + .6;
   document.body.classList.remove('zoom');
   $('weapon').textContent = WEAPONS[next].label;
   $('clip').textContent = '/ ' + WEAPONS[next].clip;
@@ -249,27 +249,9 @@ function drawTarget(o, t) {
 }
 
 function drawGun(t) {
-  const gun = guns[current], w = WEAPONS[current];
-  gl.viewport(0, 0, gunCanvas.width, gunCanvas.height);
-  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  if (!gun) return;
-  let time = 0;
-  if (anim) { time = anim.from + (t - anim.t0); if (time >= anim.to) { anim = null; time = 0; } }
-  gun.pose(time);
-  const vh = Math.min(H, W * 1.2), vw = vh * 16 / 9, d = gunCanvas.width / W, left = (W - vw) / 2;
-  gl.viewport(left * d, 0, vw * d, vh * d);
-  shake *= .84;
-  const [x, y, z] = w.view;
-  const view = [-1,0,0,0, 0,1,0,0, 0,0,-1,0, x, y + Math.sin(t * 1.6) * .25 - shake, z + shake * 3, 1];
-  const fresh = t - flash < .055;
-  gun.draw(view, mat.persp(1.05, 16 / 9, 1, 2000));
-  if (fresh && !document.body.classList.contains('zoom')) {
-    const mx = left + w.muzzle[0] * vw, my = H - vh + w.muzzle[1] * vh, r = vh * (current === 'sniper' ? .13 : .08);
-    fx.save(); fx.translate(mx, my);
-    fx.rotate(Math.random() * 7); fx.fillStyle = '#ffdf8a'; fx.beginPath();
-    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, k = i % 2 ? r * .12 : r * (.45 + Math.random() * .4); fx.lineTo(Math.cos(a) * k, Math.sin(a) * k); }
-    fx.fill(); fx.restore();
-  }
+  if (!arsenal || !live() || H > W || document.body.classList.contains('zoom')) return;
+  if (anim && (anim.gun !== current || t - anim.t0 > DURATION[current][anim.type])) anim = null;
+  arsenal.render(current, t, anim && { type:anim.type, t:t - anim.t0 }, t - flash);
 }
 
 /* ---------- Loop ---------- */
@@ -279,9 +261,8 @@ function message(s, secs) { clearTimeout(msgTimer); $('msg').textContent = s; if
 let last = now();
 function frame() {
   const t = now(), dt = Math.min(.05, t - last); last = t;
-  const live = document.body.classList.contains('live');
   fx.clearRect(0, 0, W, H);
-  if (live) {
+  if (live()) {
     detect(t); update(t);
     if (pendingReload && t >= pendingReload.at) { ammo[pendingReload.gun] = WEAPONS[pendingReload.gun].clip; pendingReload = null; }
     if (firing && WEAPONS[current].auto) shoot(t);
@@ -349,34 +330,68 @@ addEventListener('keyup', (e) => { if (e.code === 'Space') firing = false; });
 addEventListener('blur', stopFire);
 addEventListener('orientationchange', stopFire);
 document.addEventListener('contextmenu', (e) => e.preventDefault());
-document.addEventListener('visibilitychange', () => { stopFire(); if (!document.hidden) { resume(); video.play().catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { stopFire(); if (!document.hidden) { resume(); video.play().catch(() => {}); if (live()) keepAwake(); } });
 
-const label = $('play').querySelector('span');
+const live = () => document.body.classList.contains('live');
+
+/* ---------- Display lock ---------- */
+let locked = false, wake = null, unlockTimer;
+async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
+async function fullscreen() {
+  // Android par fullscreen + landscape lock; jahan browser mana kare wahan chupchaap aage
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI:'hide' });
+    await screen.orientation?.lock?.('landscape');
+  } catch {}
+}
+function setLock(on) {
+  locked = on;
+  document.body.classList.toggle('locked', on);
+  $('lock').setAttribute('aria-label', on ? 'Hold to unlock' : 'Lock display');
+  message(on ? 'Display locked. Hold the lock button to unlock.' : 'Display unlocked', 2.5);
+  if (on) { fullscreen(); keepAwake(); history.pushState({ lock:true }, ''); }
+}
+$('lock').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); resume();
+  if (!locked) return setLock(true);
+  try { $('lock').setPointerCapture(e.pointerId); } catch {}
+  $('lock').classList.add('holding');
+  unlockTimer = setTimeout(() => { $('lock').classList.remove('holding'); setLock(false); }, 900);
+});
+for (const ev of ['pointerup','pointercancel','lostpointercapture']) $('lock').addEventListener(ev, () => { clearTimeout(unlockTimer); $('lock').classList.remove('holding'); });
+// lock ke dauran back button game band nahi karta, aur fullscreen hat jaye to agle touch par wapas
+addEventListener('popstate', () => { if (locked) history.pushState({ lock:true }, ''); });
+addEventListener('pointerup', () => { if (locked && !document.fullscreenElement) fullscreen(); });
+document.addEventListener('touchmove', (e) => { if (live()) e.preventDefault(); }, { passive:false });
+
 $('play').addEventListener('click', async () => {
   $('play').disabled = true; label.textContent = 'CAMERA…';
   initAudio();
-  // fullscreen ke baad landscape lock (Android); jahan lock nahi hota wahan "phone ghumao" screen dikhti hai
-  try {
-    await document.documentElement.requestFullscreen?.();
-    await screen.orientation?.lock?.('landscape');
-  } catch {}
+  await fullscreen();
   try { await startCamera(); }
   catch (e) {
     console.warn(e); label.textContent = 'ALLOW CAMERA'; $('play').disabled = false; return;
   }
   document.body.classList.add('live');
-  play(WEAPONS[current].draw); sfx.swap();
+  play('draw'); sfx.swap();
   loadDetector();
-  navigator.wakeLock?.request('screen').catch(() => {});
+  keepAwake();
 });
 
-(async () => {
-  try {
-    guns.smg = await Gun.load(gl, WEAPONS.smg.file, (p) => label.textContent = `LOADING ${Math.round(p * 100)}%`);
-    label.textContent = 'START'; $('play').disabled = false;
+// loading: guns code se banti hain, bar ke saath chhota intro
+const label = $('play').querySelector('span');
+try {
+  arsenal = createArsenal(gunCanvas); resize();
+  const began = performance.now();
+  const step = () => {
+    const p = Math.min(1, (performance.now() - began) / 1500);
+    label.textContent = `LOADING ${Math.round(p * 100)}%`;
+    $('loader').style.setProperty('--p', p);
+    if (p < 1) return requestAnimationFrame(step);
+    label.textContent = 'START'; $('play').disabled = false; $('loader').classList.add('done');
     requestAnimationFrame(frame);
-    guns.sniper = await Gun.load(gl, WEAPONS.sniper.file);
-  } catch (e) {
-    console.error(e); label.textContent = 'LOAD ERROR'; alert(e.message);
-  }
-})();
+  };
+  step();
+} catch (e) {
+  console.error(e); label.textContent = 'LOAD ERROR'; alert(e.message);
+}

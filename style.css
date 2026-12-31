@@ -114,3 +114,19 @@ footer{font-size:11px;opacity:.45;font-weight:500}footer a{color:inherit}
 @keyframes hit{0%{opacity:1;transform:scale(1.5)}60%{opacity:1;transform:scale(1)}100%{opacity:0}}
 @keyframes shine{40%,100%{left:120%}}
 body:not(.live) #gun,body:not(.live) #fx{display:none}
+
+/* display lock: lock ke dauran sound aur camera button band */
+.locked #sound,.locked #flip{opacity:.25;pointer-events:none}
+#lock{touch-action:none}
+.locked #lock{border-color:#ffc45c;color:#ffc45c;background:#3a2a0ccc}
+#lock.holding{animation:hold .9s linear forwards}
+@keyframes hold{to{box-shadow:0 0 0 6px #ffc45c,0 0 22px #ffc45c;transform:scale(1.12)}}
+.locked .shackle{d:path("M8 11V8a4 4 0 018 0v3")}
+body:not(.locked) .shackle{d:path("M8 11V8a4 4 0 017.6-1.8")}
+/* loading: bar par udti goli */
+#loader{--p:0;position:relative;width:min(320px,100%);height:6px;border-radius:3px;background:#ffffff1c;flex:none;transition:opacity .4s}
+#loader i{position:absolute;inset:0;border-radius:3px;transform-origin:left;transform:scaleX(var(--p));background:linear-gradient(90deg,#c4691a00,#ffb547)}
+#loader svg{position:absolute;width:34px;height:12px;top:-3px;left:calc(var(--p)*(100% - 34px));stroke:none;filter:drop-shadow(0 0 6px #ffb547)}
+#loader.done{opacity:0}
+.logo{animation:arrive .8s cubic-bezier(.2,.9,.3,1.3),float 3s .8s ease-in-out infinite}
+@keyframes arrive{from{opacity:0;transform:scale(1.5);filter:blur(8px)}}
