@@ -1,5 +1,5 @@
 // Dono guns yahin code se banti hain (Three.js). Koi 3D model file download nahi hoti.
-import * as THREE from './vendor/three.min.js';
+import * as THREE from './vendor/three.min.js?v=7';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const std = (color, metalness, roughness, extra) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });

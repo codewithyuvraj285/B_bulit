@@ -12,7 +12,7 @@
 <link rel="preload" as="image" href="logo.webp">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <video id="cam" playsinline muted></video>
@@ -73,6 +73,13 @@
   <button id="play" disabled><i></i><span>LOADING 0%</span></button>
 </div>
 </div>
-<script type="module" src="game.js"></script>
+<div id="err" role="alert"></div>
+<script>
+// game na khule to wajah screen par dikhe
+function fail(text) { var e = document.getElementById('err'); e.textContent = text + ' (tap to reload)'; e.style.display = 'block'; e.onclick = function () { location.reload(); }; }
+addEventListener('error', function (e) { if (!window.booted) fail('Game load error: ' + (e.message || (e.target && e.target.src) || 'file missing')); }, true);
+setTimeout(function () { if (!window.booted) fail('Game load nahi hua. Internet check karo'); }, 15000);
+</script>
+<script type="module" src="game.js?v=7"></script>
 </body>
 </html>

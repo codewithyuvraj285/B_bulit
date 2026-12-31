@@ -1,6 +1,6 @@
-import { createArsenal, DURATION } from './guns.js';
-import { sfx, initAudio, toggleMute, resume } from './sfx.js';
-import { grab, createLock, follow } from './tracker.js';
+import { createArsenal, DURATION } from './guns.js?v=7';
+import { sfx, initAudio, toggleMute, resume } from './sfx.js?v=7';
+import { grab, createLock, follow } from './tracker.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const TASKS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -419,10 +419,14 @@ document.addEventListener('touchmove', (e) => { if (live()) e.preventDefault(); 
 $('play').addEventListener('click', async () => {
   $('play').disabled = true; label.textContent = 'CAMERA…';
   initAudio();
-  await fullscreen();
+  fullscreen();
   try { await startCamera(); }
   catch (e) {
-    console.warn(e); label.textContent = 'ALLOW CAMERA'; $('play').disabled = false; return;
+    console.warn(e); label.textContent = 'TRY AGAIN'; $('play').disabled = false;
+    fail(!navigator.mediaDevices?.getUserMedia ? 'Is browser me camera nahi chalta. Link ko Chrome ya Safari me kholo'
+      : e.name === 'NotAllowedError' ? 'Camera permission band hai. Browser settings me Camera Allow karo'
+      : 'Camera shuru nahi hua: ' + e.name);
+    return;
   }
   document.body.classList.add('live');
   play('draw'); sfx.swap();
@@ -430,6 +434,7 @@ $('play').addEventListener('click', async () => {
   keepAwake();
 });
 
+window.booted = true;
 // loading: guns code se banti hain, bar ke saath chhota intro
 const label = $('play').querySelector('span');
 try {
@@ -445,5 +450,5 @@ try {
   };
   step();
 } catch (e) {
-  console.error(e); label.textContent = 'LOAD ERROR'; alert(e.message);
+  console.error(e); label.textContent = 'LOAD ERROR'; fail('Graphics start nahi hue: ' + e.message);
 }

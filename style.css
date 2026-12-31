@@ -139,6 +139,7 @@ body:not(.locked) .shackle{d:path("M8 11V8a4 4 0 017.6-1.8")}
 #blast.show{animation:blast .12s ease-out}
 @keyframes blast{0%{opacity:1}100%{opacity:0}}
 
+#err{display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:20;padding:12px;border-radius:10px;background:#b3122a;color:#fff;font:600 14px/1.4 system-ui,sans-serif;text-align:center}
 /* stage: sab UI hamesha landscape. Phone portrait me ho to 90 degree ghuma dete hain; camera video nahi ghumti */
 #stage{position:fixed;left:0;top:0;width:var(--w,100%);height:var(--h,100%);overflow:hidden}
 .turned #stage{transform-origin:0 0;transform:translateX(var(--h)) rotate(90deg)}
