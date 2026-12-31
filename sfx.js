@@ -1,5 +1,22 @@
 // Saare sound yahin Web Audio se bante hain: koi audio file download nahi hoti.
 let ac, out, verb, noise, shots;
+// asli recordings (CC0, sounds/CREDITS.md). Page khulte hi download, START par decode.
+const clips = {};
+const files = typeof location === 'undefined' ? [] : ['smg-1','smg-2','smg-3','marksman-1','marksman-2','marksman-3','reload','swap','pump']
+  .map((name) => [name, fetch(`sounds/${name}.mp3`).then((res) => res.ok ? res.arrayBuffer() : null).catch(() => null)]);
+function sample(name, at, { gain = 1, rate = 1, send = 0, from = 0, dur } = {}) {
+  const buf = clips[name]; if (!buf) return false;
+  const s = ac.createBufferSource(), g = ac.createGain();
+  s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g); g.connect(out);
+  if (send) { const w = ac.createGain(); w.gain.value = send; g.connect(w); w.connect(verb); }
+  dur ? s.start(at, from, dur) : s.start(at, from);
+  return true;
+}
+const pick = (name) => `${name}-${1 + Math.random() * 3 | 0}`;
+// reload recording ke teen hisse: magazine nikalna, lagana, cocking
+function reloadClips(t, out1, inn, cock) {
+  return sample('reload', t + out1, { gain:1.6, dur:.3 }) && sample('reload', t + inn, { gain:1.4, from:.78, dur:.18 }) && sample('reload', t + cock, { gain:1.4, from:.98, dur:.4 });
+}
 export let muted = false;
 
 export function initAudio(context) {
@@ -23,6 +40,7 @@ export function initAudio(context) {
     data.forEach((d, c) => buf.copyToChannel(d, c)); return buf;
   });
   shots = { smg:many('smg'), sniper:many('sniper') };
+  for (const [name, data] of files) data.then((d) => d && ac.decodeAudioData(d.slice(0), (buf) => clips[name] = buf, () => {}));
   ac.resume?.()?.catch?.(() => {});
 }
 // dhamaka: supersonic "crack" + gas ka jhatka + seene wali thump + deewaron se goonj
@@ -93,21 +111,22 @@ function metal(at, pitch = 1, peak = .35) {
 
 export const sfx = {
   smg(t = ac.currentTime) {
-    shot('smg', t, 1.3);
+    if (!sample(pick('smg'), t, { gain:1.25, rate:.97 + Math.random() * .06, send:.18 })) shot('smg', t, 1.3);
     metal(t + .028, 1.25, .2); metal(t + .058, .85, .14);                            // bolt peechhe-aage
   },
   sniper(t = ac.currentTime) {
-    shot('sniper', t, 1.7);
-    metal(t + .78, .8, .35); metal(t + 1.02, .65, .4); metal(t + 1.34, 1, .45);      // bolt action
-    hiss(t + .86, { type:'bandpass', f:1500, f2:700, q:1.5, peak:.12, attack:.02, decay:.12 });
+    if (!sample(pick('marksman'), t, { gain:1.6, rate:.84, send:.7 })) shot('sniper', t, 1.7);
+    if (!sample('pump', t + .86, { gain:.8, rate:1.05 })) { metal(t + .9, .8, .35); metal(t + 1.2, 1, .45); }   // bolt action
   },
   ui(t = ac.currentTime) { hiss(t, { type:'bandpass', f:2400, q:3, peak:.2, decay:.022 }); tone(t, { f:320, f2:180, peak:.12, decay:.03 }); },
   reloadSmg(t = ac.currentTime) {
+    if (reloadClips(t, .2, .8, 1.5)) return;
     metal(t + .25, 1.1); hiss(t + .34, { type:'bandpass', f:900, f2:400, peak:.2, decay:.14 });
     metal(t + .82, .7, .5); tone(t + .82, { f:160, f2:70, peak:.35, decay:.09 });
     metal(t + 1.55, 1.25, .4); metal(t + 1.68, .85, .55);
   },
   reloadSniper(t = ac.currentTime) {
+    if (reloadClips(t, .45, 1.22, 1.65)) return;
     metal(t + .5, .9); hiss(t + .62, { type:'bandpass', f:800, f2:350, peak:.22, decay:.18 });
     metal(t + 1.25, .6, .55); tone(t + 1.25, { f:130, f2:60, peak:.4, decay:.11 });
     metal(t + 1.7, 1.1, .4); metal(t + 1.86, .75, .55);
@@ -118,7 +137,7 @@ export const sfx = {
     tone(t, { f, peak:.05, decay:.07, send:.2 }); tone(t + .09, { f:f * 1.12, peak:.03, decay:.06, send:.2 });
   },
   empty(t = ac.currentTime) { metal(t, 1.6, .9); },
-  swap(t = ac.currentTime) { hiss(t, { type:'bandpass', f:500, f2:2400, q:1.5, peak:.25, attack:.08, decay:.16 }); metal(t + .34, .9, .35); },
+  swap(t = ac.currentTime) { if (sample('swap', t + .25, { gain:1.3 })) return; hiss(t, { type:'bandpass', f:500, f2:2400, q:1.5, peak:.25, attack:.08, decay:.16 }); metal(t + .34, .9, .35); },
   hit(t = ac.currentTime) { tone(t, { wave:'square', f:1900, f2:1500, peak:.45, decay:.055 }); hiss(t, { type:'bandpass', f:600, q:2, peak:1, decay:.07 }); },
   crit(t = ac.currentTime) { for (const [f, p] of [[1760,.22],[2637,.15],[3951,.08]]) tone(t, { f, peak:p, decay:.28, send:.35 }); hiss(t, { type:'highpass', f:5000, peak:.25, decay:.03 }); },
   lock(t = ac.currentTime) { tone(t, { f:880, peak:.18, decay:.07 }); tone(t + .08, { f:1320, peak:.2, decay:.12, send:.2 }); },
